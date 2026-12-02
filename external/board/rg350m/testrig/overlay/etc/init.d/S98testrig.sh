@@ -8,6 +8,17 @@
 cp /usr/share/rg350m/testrig/shadow.od /usr/local/etc/shadow
 chmod 600 /usr/local/etc/shadow
 
+# SSH keys of the build host (build.sh testrig puts them into the image).
+KEYS=/usr/share/rg350m/testrig/authorized_keys
+HOMEDIR=/media/data/local/home
+if [ -s $KEYS ] && ! grep -qsFf $KEYS $HOMEDIR/.ssh/authorized_keys; then
+	mkdir -p $HOMEDIR/.ssh
+	cat $KEYS >> $HOMEDIR/.ssh/authorized_keys
+	chown -R 1000:100 $HOMEDIR/.ssh
+	chmod 700 $HOMEDIR/.ssh
+	chmod 600 $HOMEDIR/.ssh/authorized_keys
+fi
+
 # Keep ECM mode across boots: the udev rule (61-usb.rules) runs "usb start"
 # with this mode as soon as a cable is plugged in.
 CONF=/usr/local/etc/usb.conf

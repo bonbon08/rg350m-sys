@@ -3,3 +3,4 @@ dl-inspect/
 .vscode/
 *.log
 /output-testrig
+/external/board/rg350m/testrig/overlay/usr/share/rg350m/testrig/authorized_keys

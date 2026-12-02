@@ -25,6 +25,10 @@ if [ "$1" = testrig ]; then
 	O="$TOP/output-testrig"
 	EXTRA_FRAGMENT="$TOP/external/configs/rg350m_sys_testrig.fragment"
 	shift
+	# Your SSH public keys go into the test image (not into git), so SSH
+	# works right after flashing, without a password.
+	K="$TOP/external/board/rg350m/testrig/overlay/usr/share/rg350m/testrig/authorized_keys"
+	cat "$HOME"/.ssh/id_*.pub > "$K" 2>/dev/null || rm -f "$K"
 fi
 
 BUILD=${RG350M_BUILD_DIR:-$HOME/rg350m-build}
