@@ -19,6 +19,19 @@ OpenDingux-Buildroot (Linux 6.8, Mesa/etnaviv), mit:
 
 Ergebnis: `output/images/rg350m-sys.img` (und `.img.xz`).
 
+### Testimage
+
+```sh
+./build.sh testrig    # Image mit USB-Netz, SSH und Selbsttest nach output-testrig/
+```
+
+Das Gerät ist dann per USB-Kabel unter `192.168.7.2` erreichbar (Host: `192.168.7.1/24`),
+Login `od`. `rg350m-selftest` prüft System, Cores, EmulationStation und GMenu2X und
+schreibt ein Log nach `/media/data/local/home/selftest/`.
+
+Stürzt EmulationStation ab, steht die Ausgabe in `~/.emulationstation/es_crash.log`
+(auf der Datenpartition unter `local/home/`). Nach drei Fehlstarts in Folge öffnet GMenu2X.
+
 Flashen auf die **interne Karte (TF1)**, z. B. mit balenaEtcher oder:
 
 ```sh

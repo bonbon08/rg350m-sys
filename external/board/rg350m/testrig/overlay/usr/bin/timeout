@@ -1,0 +1,33 @@
+#!/bin/sh
+# Stand-in for coreutils timeout, which the OpenDingux busybox does not have.
+# Usage: timeout [-s SIGNAL] SECONDS COMMAND...
+# Exit 124 when the time ran out (and the command was signalled), like coreutils.
+
+SIG=TERM
+if [ "$1" = "-s" ]; then
+	SIG=$2
+	shift 2
+fi
+SECS=$1
+shift
+
+FLAG=/var/tmp/timeout.$$
+rm -f "$FLAG"
+
+"$@" &
+PID=$!
+
+( sleep "$SECS"; touch "$FLAG"; kill -$SIG $PID 2>/dev/null; sleep 3; kill -9 $PID 2>/dev/null ) &
+WATCH=$!
+
+wait $PID
+RC=$?
+kill $WATCH 2>/dev/null
+wait $WATCH 2>/dev/null
+
+if [ -e "$FLAG" ]; then
+	rm -f "$FLAG"
+	exit 124
+fi
+rm -f "$FLAG"
+exit $RC

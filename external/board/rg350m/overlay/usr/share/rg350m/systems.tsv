@@ -31,13 +31,13 @@ amstradcpc	Amstrad CPC	.dsk .sna .cdt .zip	cap32	amstradcpc
 fba	FinalBurn Alpha 2012	.zip	fbalpha2012	fba
 neogeo	Neo Geo	.zip	fbalpha2012	neogeo
 mame	MAME 2003-Plus	.zip	mame2003_plus	mame
-pokemini	Pokemon Mini	.min .zip	pokemini	pokemini
+pokemini	Pokemon Mini	.min .zip	pokemini	gb
 gameandwatch	Game & Watch	.mgw	gw	gameandwatch
 videopac	Magnavox Odyssey2 / Videopac	.bin .zip	o2em	videopac
 intellivision	Intellivision	.int .bin .rom .zip	freeintv	intellivision
-supervision	Watara Supervision	.sv .bin .zip	potator	supervision
+supervision	Watara Supervision	.sv .bin .zip	potator	gamegear
 amiga	Commodore Amiga	.adf .adz .dms .ipf .hdf .lha .m3u .zip	puae2021	amiga
 c64	Commodore 64	.d64 .t64 .tap .prg .crt .g64 .m3u .zip	vice_x64	c64
-pico8	PICO-8	.p8 .png	fake08	pico8
+pico8	PICO-8	.p8 .png	fake08	pc
 doom	DOOM	.wad	prboom	ports
 tools	Tools	.sh	native	retropie

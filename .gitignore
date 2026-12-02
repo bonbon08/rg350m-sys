@@ -2,3 +2,4 @@ output/
 dl-inspect/
 .vscode/
 *.log
+output-testrig/

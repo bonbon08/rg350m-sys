@@ -2,17 +2,29 @@
 # RG350M-SYS: start EmulationStation instead of GMenu2X.
 # (Replaces the OpenDingux version of this script.)
 
+# While rg350m-selftest owns the display, do not start the frontend.
+while [ -e /tmp/rg350m-testmode ]; do sleep 1; done
+
 /usr/bin/reset
 
 if [ -x /usr/sbin/gsensor ] ; then
 	/usr/sbin/gsensor --stop
 fi
 
-# Wait until the display is free (e.g. not used by a console session).
-while /bin/true; do
-	fuser /dev/dri/by-path/platform-13050000.lcd-controller-card >/dev/null
-	[ $? -eq 1 ] && break
-	read
+# rcS only sends psplash a SIGTERM at the end of the boot and does not wait.
+# If it still holds the DRM device, EmulationStation cannot set a mode and
+# quits right away. fuser below cannot see root's psplash as user od.
+for i in $(seq 1 50); do
+	pidof psplash >/dev/null || break
+	sleep 0.2
+done
+
+# Wait until the display is free (e.g. psplash or a console session still
+# holds it). Poll instead of the OpenDingux "read": that waits for ENTER on
+# tty1, which a handheld never sends, and left the boot hanging on the last
+# boot message ("Spawning getty...").
+while fuser /dev/dri/by-path/platform-13050000.lcd-controller-card >/dev/null 2>&1; do
+	sleep 1
 done
 
 if [ -r /var/tmp/boot_cpu_freq ] ; then

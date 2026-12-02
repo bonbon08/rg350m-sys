@@ -1,0 +1,194 @@
+#!/bin/sh
+# RG350M-SYS hardware self-test. Runs on the device, logs to stdout and to
+#   /media/data/local/home/selftest/selftest-<time>.log
+#
+#   rg350m-selftest            everything (cores, ES, GMenu2X, system checks)
+#   rg350m-selftest quick      system checks, ES and GMenu2X only
+#
+# It stops the frontend while running and removes the test mode at the end,
+# so the normal frontend starts again (or reboot the device).
+
+MODE=${1:-full}
+SHARE=/usr/share/rg350m
+OUTDIR=/media/data/local/home/selftest
+LOG=${RG350M_SELFTEST_LOG:-$OUTDIR/selftest-$(date +%Y%m%d-%H%M%S).log}
+TMP=/var/tmp/selftest
+ESDIR=/media/data/local/home/.emulationstation
+TAB=$(printf '\t')
+
+mkdir -p "$OUTDIR" "$TMP"
+
+# Log everything to a file too: re-run this script through tee once.
+if [ -z "$RG350M_SELFTEST_LOGGED" ]; then
+	export RG350M_SELFTEST_LOGGED=1 RG350M_SELFTEST_LOG=$LOG
+	"$0" "$MODE" 2>&1 | tee "$LOG"
+	exit 0
+fi
+
+ok()   { echo "[PASS] $*"; }
+bad()  { echo "[FAIL] $*"; }
+skip() { echo "[SKIP] $*"; }
+info() { echo "[info] $*"; }
+section() { echo; echo "===== $* ====="; }
+
+# Keep the frontend (and its respawn from inittab) out of the way.
+stop_frontend() {
+	touch /tmp/rg350m-testmode
+	killall -q rg350m-frontend emulationstation retroarch gmenu2x 2>/dev/null
+	sleep 2
+	killall -q -9 emulationstation retroarch gmenu2x 2>/dev/null
+}
+
+section "System"
+info "date: $(date)  uptime: $(uptime)"
+info "kernel: $(uname -a)"
+info "cpu: $(grep -m1 'model name\|system type' /proc/cpuinfo)"
+info "memory: $(grep -E 'MemTotal|MemAvailable' /proc/meminfo | tr -s ' ' | tr '\n' ' ')"
+for b in /usr/bin/retroarch /usr/share/emulationstation/emulationstation /usr/bin/gmenu2x /usr/bin/rg350m-run /usr/share/rg350m/gen-es-systems; do
+	[ -x "$b" ] && ok "present: $b" || bad "missing: $b"
+done
+
+section "Storage"
+df -h / /media/data 2>/dev/null
+for m in /media/sdcard /media/data; do
+	if mount | grep -q " $m "; then ok "mounted: $m"; else bad "not mounted: $m"; fi
+done
+# The data filesystem should fill its partition after the first boot.
+DATA_DEV=$(awk '$2 == "/media/data" { print $1 }' /proc/mounts)
+if [ -b "$DATA_DEV" ]; then
+	PART_KB=$(expr $(cat /sys/class/block/${DATA_DEV##*/}/size) / 2)
+	FS_KB=$(df -k /media/data | awk 'NR == 2 { print $2 }')
+	if [ $(expr $FS_KB \* 100 / $PART_KB) -ge 90 ]; then
+		ok "data filesystem fills its partition (${FS_KB} of ${PART_KB} KiB)"
+	else
+		bad "data filesystem not expanded (${FS_KB} of ${PART_KB} KiB); see /var/log/adataresize.log"
+	fi
+fi
+pidof xinetd >/dev/null && ok "xinetd (SSH) running" || bad "xinetd (SSH) not running"
+[ -d /media/sdcard/roms ] && info "ROM folders on SD card: $(ls /media/sdcard/roms | wc -l)" || info "no roms folder on /media/sdcard"
+
+section "Kernel messages (errors)"
+# jitterentropy "Initialization failed" is harmless on this SoC (RNG falls back to others).
+ERR=$(dmesg 2>/dev/null | grep -iE 'oops|bug:|call trace|segfault|i/o error|fail' | grep -v jitterentropy | tail -n 15)
+if [ -n "$ERR" ]; then bad "dmesg contains errors:"; echo "$ERR"; else ok "no obvious errors in dmesg"; fi
+
+section "Input, audio, power, display, network"
+info "input devices:"; grep -E '^N: Name' /proc/bus/input/devices | sed 's/^/  /'
+if grep -q '^N: Name' /proc/bus/input/devices; then ok "input devices found"; else bad "no input devices"; fi
+info "sound cards:"; aplay -l 2>/dev/null | grep '^card' | sed 's/^/  /'
+if ls /dev/snd/controlC* >/dev/null 2>&1 && aplay -l 2>/dev/null | grep -q '^card'; then ok "sound card found"; else bad "no sound card"; fi
+# Open the default device for 1 s of silence: proves ALSA can drive the codec.
+if head -c 176400 /dev/zero | aplay -q -f S16_LE -r 44100 -c 2 >/dev/null 2>&1; then ok "audio playback opens (1 s silence)"; else bad "audio playback failed"; fi
+for p in /sys/class/power_supply/*; do
+	[ -r "$p/capacity" ] && info "battery $(basename $p): $(cat $p/capacity)% $(cat $p/status 2>/dev/null)"
+done
+for c in /sys/class/drm/card*-*; do
+	[ -r "$c/status" ] && info "drm ${c##*/}: $(cat $c/status)"
+done
+info "display output state: $(cat /var/run/display-output 2>/dev/null || echo unknown)"
+info "usb gadget: $(usb status 2>/dev/null)"
+info "network:"; ip addr 2>/dev/null | grep 'inet ' | sed 's/^/  /'
+
+section "Frontend config"
+mkdir -p "$ESDIR"
+if /usr/share/rg350m/gen-es-systems "$TMP/es_systems.cfg" 2>"$TMP/gen.err"; then
+	ok "gen-es-systems ran"
+	for p in pcenginecd arcade; do
+		if grep -q "<platform>$p</platform>" "$TMP/es_systems.cfg"; then ok "platform $p in generated systems"; else bad "platform $p missing"; fi
+	done
+else
+	bad "gen-es-systems failed: $(cat $TMP/gen.err)"
+fi
+cp "$TMP/es_systems.cfg" "$ESDIR/es_systems.cfg"
+if [ -f "$ESDIR/es_settings.cfg" ]; then info "es_settings.cfg exists (an old copy wins over the new default)"; else info "no es_settings.cfg yet, ES uses its built-in defaults"; fi
+
+stop_frontend
+
+if [ "$MODE" != quick ]; then
+	section "Libretro cores"
+	# One line per system with a real core: system folder, core name.
+	grep -v '^#' $SHARE/systems.tsv | cut -f1,4 | while IFS="$TAB" read sys core; do
+		[ "$core" = native ] && continue
+		SO=/usr/lib/libretro/${core}_libretro.so
+		if [ ! -r "$SO" ]; then
+			bad "$sys ($core): core file missing: $SO"
+			continue
+		fi
+		ROM=
+		for d in /media/sdcard/roms/$sys /media/data/roms/$sys; do
+			[ -d "$d" ] || continue
+			# BusyBox find has no -maxdepth here, so use a glob.
+			for f in "$d"/*; do
+				case "$(basename "$f")" in .*) continue ;; esac
+				[ -f "$f" ] && ROM=$f && break
+			done
+			[ -n "$ROM" ] && break
+		done
+		if [ -n "$ROM" ]; then
+			# Same path as EmulationStation: rg350m-run. 124 = still running at timeout.
+			timeout -s TERM 20 /usr/bin/rg350m-run "$core" "$ROM"
+			RC=$?
+			cp /var/tmp/rg350m-run.log "$TMP/$sys.log" 2>/dev/null
+			if [ $RC -eq 124 ]; then
+				ok "$sys ($core): ran 20 s with ROM $(basename "$ROM")"
+			else
+				bad "$sys ($core): exit $RC with ROM $(basename "$ROM"); log tail:"
+				tail -n 5 "$TMP/$sys.log" 2>/dev/null | sed 's/^/    /'
+			fi
+		else
+			# No ROM on the card: check only that the core loads in RetroArch.
+			# A core that needs content exits with an error after loading: skipped.
+			timeout -s TERM 12 /usr/bin/retroarch --verbose -L "$SO" > "$TMP/$sys.log" 2>&1
+			RC=$?
+			if [ $RC -eq 124 ]; then
+				ok "$sys ($core): core runs without content"
+			elif grep -q -e 'requires content' -e 'Failed to load content' "$TMP/$sys.log"; then
+				skip "$sys ($core): core loads, needs a ROM (none on card)"
+			elif grep -q 'Failed loading' "$TMP/$sys.log" && grep -qi 'bios' "$TMP/$sys.log"; then
+				skip "$sys ($core): BIOS missing: $(grep -i 'Failed loading' "$TMP/$sys.log" | head -n1 | sed 's/.*from: //')"
+			else
+				bad "$sys ($core): exit $RC on core load; log tail:"
+				tail -n 5 "$TMP/$sys.log" | sed 's/^/    /'
+			fi
+		fi
+		killall -q -9 retroarch 2>/dev/null
+		sleep 1
+	done
+fi
+
+section "EmulationStation"
+export SDL_VIDEODRIVER=kmsdrm SDL_AUDIODRIVER=alsa
+rm -f "$ESDIR/es_log.txt"
+timeout -s TERM 25 "${RG350M_ES_BIN:-/usr/share/emulationstation/emulationstation}" --no-splash > "$TMP/es.out" 2>&1
+RC=$?
+if [ $RC -eq 124 ]; then
+	ok "EmulationStation ran 25 s and quit on SIGTERM"
+else
+	bad "EmulationStation exit $RC; output tail:"
+	tail -n 10 "$TMP/es.out" | sed 's/^/    /'
+fi
+if [ -f "$ESDIR/es_log.txt" ]; then
+	N=$(grep -c 'lvl0' "$ESDIR/es_log.txt")
+	if [ "$N" -eq 0 ]; then ok "no error lines (lvl0) in ES log"; else bad "$N error lines in ES log:"; grep 'lvl0' "$ESDIR/es_log.txt" | sort | uniq -c | sort -rn | head -n 5 | sed 's/^/    /'; fi
+	grep -c 'Unknown platform' "$ESDIR/es_log.txt" | grep -qx 0 && ok "no unknown platforms" || bad "unknown platform warnings in ES log"
+	grep -c 'Error parsing SVG' "$ESDIR/es_log.txt" | grep -qx 0 && ok "no SVG parse errors" || bad "SVG parse errors in ES log"
+else
+	bad "no ES log written"
+fi
+
+section "GMenu2X"
+timeout -s TERM 10 /usr/bin/gmenu2x > "$TMP/gmenu2x.out" 2>&1
+RC=$?
+if [ $RC -eq 124 ]; then
+	ok "GMenu2X ran 10 s and quit on SIGTERM"
+else
+	bad "GMenu2X exit $RC; output tail:"
+	tail -n 5 "$TMP/gmenu2x.out" | sed 's/^/    /'
+fi
+
+section "Summary"
+echo "PASS $(grep -c '^\[PASS\]' "$LOG")  FAIL $(grep -c '^\[FAIL\]' "$LOG")  SKIP $(grep -c '^\[SKIP\]' "$LOG")"
+echo "log: $LOG"
+
+rm -f /tmp/rg350m-testmode
+echo "frontend starts again now (or reboot the device)"

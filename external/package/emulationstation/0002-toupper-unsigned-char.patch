@@ -1,0 +1,58 @@
+diff --git a/es-app/src/guis/GuiGamelistOptions.cpp b/es-app/src/guis/GuiGamelistOptions.cpp
+index 436b131..b33a5cd 100644
+--- a/es-app/src/guis/GuiGamelistOptions.cpp
++++ b/es-app/src/guis/GuiGamelistOptions.cpp
+@@ -32,7 +32,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 		// "jump to letter" menuitem only available (and correct jumping) on sort order "name, asc"
+ 		if (currentSort == reqSort) {
+ 			bool outOfRange = false;
+-			char curChar = (char)toupper(getGamelist()->getCursor()->getSortName()[0]);
++			char curChar = (char)toupper((unsigned char)getGamelist()->getCursor()->getSortName()[0]);
+ 			// define supported character range
+ 			// this range includes all numbers, capital letters, and most reasonable symbols
+ 			char startChar = '!';
+@@ -50,7 +50,7 @@ GuiGamelistOptions::GuiGamelistOptions(Window* window, SystemData* system) : Gui
+ 				const std::vector<FileData*>& files = getGamelist()->getCursor()->getParent()->getChildrenListToDisplay();
+ 				for (auto file : files)
+ 				{
+-					char candidate = (char)toupper(file->getSortName()[0]);
++					char candidate = (char)toupper((unsigned char)file->getSortName()[0]);
+ 					if (c == candidate)
+ 					{
+ 						mJumpToLetterList->add(std::string(1, c), c, (c == curChar) || outOfRange);
+@@ -294,11 +294,11 @@ void GuiGamelistOptions::jumpToLetter()
+ 		if(files.at(mid)->getName().empty())
+ 			continue;
+ 
+-		char checkLetter = (char)toupper(files.at(mid)->getSortName()[0]);
++		char checkLetter = (char)toupper((unsigned char)files.at(mid)->getSortName()[0]);
+ 
+ 		if(checkLetter < letter)
+ 			min = mid + 1;
+-		else if(checkLetter > letter || (mid > 0 && (letter == toupper(files.at(mid - 1)->getSortName()[0]))))
++		else if(checkLetter > letter || (mid > 0 && (letter == toupper((unsigned char)files.at(mid - 1)->getSortName()[0]))))
+ 			max = mid - 1;
+ 		else
+ 			break; //exact match found
+diff --git a/es-core/src/utils/StringUtil.cpp b/es-core/src/utils/StringUtil.cpp
+index 766cbcc..7e35379 100644
+--- a/es-core/src/utils/StringUtil.cpp
++++ b/es-core/src/utils/StringUtil.cpp
+@@ -152,7 +152,7 @@ namespace Utils
+ 			std::string string;
+ 
+ 			for(size_t i = 0; i < _string.length(); ++i)
+-				string += (char)tolower(_string[i]);
++				string += (char)tolower((unsigned char)_string[i]);
+ 
+ 			return string;
+ 
+@@ -165,7 +165,7 @@ namespace Utils
+ 			std::string string;
+ 
+ 			for(size_t i = 0; i < _string.length(); ++i)
+-				string += (char)toupper(_string[i]);
++				string += (char)toupper((unsigned char)_string[i]);
+ 
+ 			return string;
+ 

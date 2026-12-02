@@ -1,0 +1,5 @@
+
+### RG350M-SYS test image (./build.sh testrig): USB network + SSH + self-test ###
+# Adds the test overlay on top of the normal image. Output: output-testrig/.
+
+BR2_ROOTFS_OVERLAY="board/opendingux/gcw0/overlay $(BR2_EXTERNAL_RG350M_SYS_PATH)/board/rg350m/overlay $(BR2_EXTERNAL_RG350M_SYS_PATH)/board/rg350m/testrig/overlay"

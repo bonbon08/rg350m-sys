@@ -1,0 +1,8 @@
+#!/bin/sh
+# Test image only: the fixed SSH address also after re-plugging the cable
+# (ifup gives usb0 only the OpenDingux default 10.1.1.2).
+
+[ "$IFACE" = usb0 ] || exit 0
+
+ip addr add 192.168.7.2/24 dev usb0 2>/dev/null
+exit 0

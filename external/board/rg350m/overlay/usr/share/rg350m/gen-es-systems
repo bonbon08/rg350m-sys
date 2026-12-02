@@ -21,6 +21,14 @@ for sys in $(grep -v '^#' $TABLE | cut -f1); do
 done
 
 awk -F '\t' -v root="$ROMROOT" '
+# ES platform ids (es-app/src/PlatformId.cpp); the folder name is not always one
+function platform(s) {
+	if (s == "pce-cd") return "pcenginecd"
+	if (s == "fba" || s == "mame") return "arcade"
+	if (s == "supervision") return "gameandwatch"
+	if (s == "doom" || s == "tools") return "pc"
+	return s
+}
 function xml(s) { gsub(/&/, "\\&amp;", s); gsub(/</, "\\&lt;", s); gsub(/>/, "\\&gt;", s); return s }
 BEGIN { print "<?xml version=\"1.0\"?>"; print "<systemList>" }
 /^#/ || NF < 5 { next }
@@ -39,7 +47,7 @@ BEGIN { print "<?xml version=\"1.0\"?>"; print "<systemList>" }
 	print "    <path>" path "</path>"
 	print "    <extension>" exts "</extension>"
 	print "    <command>" cmd "</command>"
-	print "    <platform>" $1 "</platform>"
+	print "    <platform>" platform($1) "</platform>"
 	print "    <theme>" $5 "</theme>"
 	print "  </system>"
 }

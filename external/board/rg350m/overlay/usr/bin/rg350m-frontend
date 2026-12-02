@@ -15,6 +15,7 @@ mkdir -p "$ESDIR" "$RADIR" /media/data/bios
 export SDL_VIDEODRIVER=kmsdrm
 export SDL_AUDIODRIVER=alsa
 
+FAILS=0
 while true; do
 	rm -f /tmp/es-restart /tmp/es-sysrestart /tmp/es-shutdown
 
@@ -22,8 +23,12 @@ while true; do
 	# picked up automatically.
 	$SHARE/gen-es-systems "$ESDIR/es_systems.cfg"
 
-	/usr/share/emulationstation/emulationstation --no-splash \
+	# With the splash, ES shows its loading progress. Without it, the
+	# screen stays on the last boot message while ES scans the ROM folders,
+	# which takes a while with thousands of ROMs and looks like a hang.
+	/usr/share/emulationstation/emulationstation \
 		> /var/tmp/emulationstation.log 2>&1
+	RC=$?
 
 	if [ -e /tmp/es-shutdown ]; then
 		sync
@@ -37,7 +42,21 @@ while true; do
 		continue
 	fi
 
-	# "Quit EmulationStation" was chosen: open GMenu2X for OPK apps.
+	# Crash or start failure: keep the output on the data partition and try
+	# again a few times before falling back to GMenu2X.
+	if [ $RC -ne 0 ]; then
+		{ echo "exit $RC at $(date)"; cat /var/tmp/emulationstation.log; } \
+			> "$ESDIR/es_crash.log"
+		FAILS=$((FAILS + 1))
+		if [ $FAILS -lt 3 ]; then
+			sleep 2
+			continue
+		fi
+	fi
+	FAILS=0
+
+	# "Quit EmulationStation" was chosen (or ES keeps failing): open
+	# GMenu2X for OPK apps.
 	# Leaving GMenu2X brings EmulationStation back.
 	/usr/bin/gmenu2x
 done
