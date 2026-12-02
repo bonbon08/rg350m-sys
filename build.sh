@@ -33,6 +33,14 @@ mkdir -p "$BUILD/${O##*/}"
 [ -L "$O" ] || echo "Note: $O is a real directory, not a link to $BUILD" >&2
 export BR2_DL_DIR="$BUILD/dl" BR2_CCACHE_DIR="$BUILD/ccache/gcw0"
 
+# One build per output directory at a time: two builds in the same directory
+# delete each other's configure files and fail at random places.
+exec 9> "$BUILD/.lock-${O##*/}"
+if ! flock -n 9; then
+	echo "A build in $O is already running. Wait for it to finish." >&2
+	exit 1
+fi
+
 # Variables from the host environment that confuse buildroot.
 unset PERL_MM_OPT CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM \
 	CMAKE_GENERATOR_TOOLSET CMAKE_GENERATOR_INSTANCE LD_LIBRARY_PATH
