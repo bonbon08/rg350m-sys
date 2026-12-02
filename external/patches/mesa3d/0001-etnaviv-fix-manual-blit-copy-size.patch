@@ -1,0 +1,22 @@
+From: RG350M-SYS
+Subject: [PATCH] etnaviv: fix copy size in etna_manual_blit
+
+A row of 4x4 tiles that is "width" pixels wide holds width / 4 tiles,
+i.e. tile_size * width / 4 bytes. The loop copied tile_size * width bytes,
+four times too much, and wrote past the end of the destination BO. With
+small textures (padded size below the RS alignment, e.g. ES icons and
+fonts) this hit an unmapped page and EmulationStation died with SIGSEGV
+in memcpy() from etna_try_rs_blit() on the RG350M (GC860), at random
+during startup.
+
+--- a/src/gallium/drivers/etnaviv/etnaviv_rs.c
++++ b/src/gallium/drivers/etnaviv/etnaviv_rs.c
+@@ -517,7 +517,7 @@ etna_manual_blit(struct etna_resource *dst, struct etna_resource_level *dst_lev,
+    etna_bo_cpu_prep(dst->bo, DRM_ETNA_PREP_WRITE);
+ 
+    for (int y = 0; y < blit_info->src.box.height; y += 4) {
+-      memcpy(drow, srow, tile_size * blit_info->src.box.width);
++      memcpy(drow, srow, tile_size * ((blit_info->src.box.width + 3) / 4));
+       srow += src_lev->stride * 4;
+       drow += dst_lev->stride * 4;
+    }
