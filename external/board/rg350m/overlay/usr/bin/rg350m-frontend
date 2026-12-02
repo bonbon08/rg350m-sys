@@ -45,8 +45,13 @@ while true; do
 	# Crash or start failure: keep the output on the data partition and try
 	# again a few times before falling back to GMenu2X.
 	if [ $RC -ne 0 ]; then
-		{ echo "exit $RC at $(date)"; cat /var/tmp/emulationstation.log; } \
-			> "$ESDIR/es_crash.log"
+		# The kernel log has the fault address of a segfault.
+		{
+			echo "exit $RC at $(date), uptime $(cut -d' ' -f1 /proc/uptime)"
+			cat /var/tmp/emulationstation.log
+			echo; head -3 /proc/meminfo
+			echo; dmesg 2>&1 | tail -n 30
+		} > "$ESDIR/es_crash.log"
 		FAILS=$((FAILS + 1))
 		if [ $FAILS -lt 3 ]; then
 			sleep 2

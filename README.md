@@ -30,7 +30,7 @@ des Quellbaums in `~/rg350m-build` (änderbar mit `RG350M_BUILD_DIR`). `output/`
 ```
 
 Das Gerät ist dann per USB-Kabel unter `192.168.7.2` erreichbar (Host: `192.168.7.1/24`),
-Login `od`. `rg350m-selftest` prüft System, Cores, EmulationStation und GMenu2X und
+Login `od`. `./sshkey.sh` hinterlegt einmalig den eigenen SSH-Schlüssel. `rg350m-selftest` prüft System, Cores, EmulationStation und GMenu2X und
 schreibt ein Log nach `/media/data/local/home/selftest/`.
 
 Stürzt EmulationStation ab, steht die Ausgabe in `~/.emulationstation/es_crash.log`
