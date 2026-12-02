@@ -19,6 +19,10 @@ OpenDingux-Buildroot (Linux 6.8, Mesa/etnaviv), mit:
 
 Ergebnis: `output/images/rg350m-sys.img` (und `.img.xz`).
 
+Der eigentliche Build (Output, Downloads, ccache, mehrere 10 GB) liegt außerhalb
+des Quellbaums in `~/rg350m-build` (änderbar mit `RG350M_BUILD_DIR`). `output/` und
+`output-testrig/` sind nur Links dorthin, damit Nextcloud & Co. nichts davon hochladen.
+
 ### Testimage
 
 ```sh
@@ -32,11 +36,15 @@ schreibt ein Log nach `/media/data/local/home/selftest/`.
 Stürzt EmulationStation ab, steht die Ausgabe in `~/.emulationstation/es_crash.log`
 (auf der Datenpartition unter `local/home/`). Nach drei Fehlstarts in Folge öffnet GMenu2X.
 
-Flashen auf die **interne Karte (TF1)**, z. B. mit balenaEtcher oder:
+Flashen auf die **interne Karte (TF1)**: Karte in den Kartenleser stecken, dann
 
 ```sh
-sudo dd if=output/images/rg350m-sys.img of=/dev/sdX bs=4M conv=fsync status=progress
+./flash.sh            # normales Image
+./flash.sh testrig    # Testimage
 ```
+
+Das Skript findet die Karte selbst, zeigt sie an, fragt einmal nach (`ja`) und
+schreibt das Image mit `sudo dd`.
 
 Beim ersten Start wird die Datenpartition auf die volle Kartengröße erweitert.
 

@@ -1,5 +1,5 @@
-output/
+/output
 dl-inspect/
 .vscode/
 *.log
-output-testrig/
+/output-testrig

@@ -8,6 +8,11 @@
 #   ./build.sh testrig [config|clean|<target>]
 #                         test image with USB network, SSH and rg350m-selftest,
 #                         built into output-testrig/ next to the normal image
+#
+# The build itself (output dirs, downloads, ccache; tens of GB) lives outside
+# the source tree, in $RG350M_BUILD_DIR (default ~/rg350m-build), so a synced
+# folder (Nextcloud etc.) does not upload it. output/ and output-testrig/ here
+# are symlinks to it; sync clients skip symlinks.
 set -e
 
 TOP=$(cd "$(dirname "$0")" && pwd)
@@ -21,6 +26,12 @@ if [ "$1" = testrig ]; then
 	EXTRA_FRAGMENT="$TOP/external/configs/rg350m_sys_testrig.fragment"
 	shift
 fi
+
+BUILD=${RG350M_BUILD_DIR:-$HOME/rg350m-build}
+mkdir -p "$BUILD/${O##*/}"
+[ -e "$O" ] || ln -s "$BUILD/${O##*/}" "$O"
+[ -L "$O" ] || echo "Note: $O is a real directory, not a link to $BUILD" >&2
+export BR2_DL_DIR="$BUILD/dl" BR2_CCACHE_DIR="$BUILD/ccache/gcw0"
 
 # Variables from the host environment that confuse buildroot.
 unset PERL_MM_OPT CMAKE_GENERATOR CMAKE_GENERATOR_PLATFORM \
@@ -39,7 +50,7 @@ export CMAKE_POLICY_VERSION_MINIMUM=3.5
 
 if [ "$1" = clean ]; then
 	echo "Removing $O ..."
-	rm -rf "$O"
+	rm -rf "$O/"* "$O/".[!.]*
 	shift
 fi
 
@@ -66,5 +77,5 @@ nice make -C "$BR" O="$O" "$@"
 if [ $# -eq 0 ]; then
 	echo
 	echo "SD card image: $O/images/rg350m-sys.img"
-	echo "Flash it to the internal card (TF1), e.g.: sudo dd if=$O/images/rg350m-sys.img of=/dev/sdX bs=4M conv=fsync status=progress"
+	echo "Flash it to the internal card (TF1) with: ./flash.sh${EXTRA_FRAGMENT:+ testrig}"
 fi
