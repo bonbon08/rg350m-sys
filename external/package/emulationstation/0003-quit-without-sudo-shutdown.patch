@@ -1,0 +1,21 @@
+ES: leave reboot/shutdown to rg350m-frontend
+
+--- a/es-core/src/platform.cpp	2026-12-02 20:57:29.820422304 +0100
++++ b/es-core/src/platform.cpp	2026-12-02 20:57:29.834030821 +0100
+@@ -77,13 +77,14 @@
+ 		break;
+ 	case QuitMode::REBOOT:
+ 		LOG(LogInfo) << "Rebooting system";
++		// rg350m-frontend reboots when it sees this file. "sudo shutdown"
++		// asks for a password on RG350M-SYS and hung ES forever.
+ 		touch("/tmp/es-sysrestart");
+-		runRestartCommand();
+ 		break;
+ 	case QuitMode::SHUTDOWN:
+ 		LOG(LogInfo) << "Shutting system down";
++		// rg350m-frontend powers off when it sees this file.
+ 		touch("/tmp/es-shutdown");
+-		runShutdownCommand();
+ 		break;
+ 	default:
+ 		// No-op to prevent compiler warnings
