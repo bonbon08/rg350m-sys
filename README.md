@@ -1,5 +1,7 @@
 # RG350M-SYS
 
+**Deutsch** | [English](README.en.md)
+
 Eigene Firmware für das Anbernic RG350M, basierend auf dem aktuellen
 OpenDingux-Buildroot (Linux 6.8, Mesa/etnaviv), mit:
 
