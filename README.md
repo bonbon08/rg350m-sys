@@ -139,3 +139,10 @@ build.sh                        Bauen
 flash.sh                        Image auf die SD-Karte schreiben
 sshkey.sh                       SSH-Schlüssel auf das Testimage kopieren
 ```
+
+## Lizenz
+
+Die eigenen Skripte und Konfigurationen stehen unter [GPL-2.0-or-later](LICENSE), © 2026 bonbon08.
+Patches unter `external/` folgen der Lizenz des jeweiligen Projekts, ebenso alle Programme im Image:
+Buildroot, Linux, RetroArch, EmulationStation und die Cores haben eigene Lizenzen. Einige Cores
+(zum Beispiel snes9x) dürfen nicht kommerziell genutzt werden.
