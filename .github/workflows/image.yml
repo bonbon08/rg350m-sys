@@ -1,0 +1,69 @@
+name: Image bauen
+
+# Von Hand starten (Actions > Image bauen > Run workflow). Das Image liegt danach
+# als Artefakt am Lauf. Ein Lauf darf höchstens 6 Stunden dauern: reicht das nicht,
+# einfach neu starten, ccache und Downloads bleiben erhalten.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: image
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 355
+    env:
+      RG350M_BUILD_DIR: /home/runner/rg350m-build
+    steps:
+      - name: Platz schaffen
+        run: |
+          sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - name: Abhängigkeiten
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bc cpio unzip rsync wget file patch flex bison mercurial git subversion \
+            python3 gettext texinfo libncurses-dev libssl-dev device-tree-compiler
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            /home/runner/rg350m-build/dl
+            /home/runner/rg350m-build/ccache
+          key: rg350m-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: rg350m-
+      - name: Bauen
+        run: |
+          set -o pipefail
+          timeout 320m ./build.sh 2>&1 | tee build.log | grep --line-buffered -a '>>> ' || { tail -n 150 build.log; exit 1; }
+          df -h /
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            /home/runner/rg350m-build/dl
+            /home/runner/rg350m-build/ccache
+          key: rg350m-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Prüfsumme
+        run: |
+          cd "$RG350M_BUILD_DIR/output/images"
+          xz -t rg350m-sys.img.xz
+          sha256sum rg350m-sys.img.xz > SHA256SUMS
+          ls -la; cat SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rg350m-sys
+          compression-level: 0
+          path: |
+            /home/runner/rg350m-build/output/images/rg350m-sys.img.xz
+            /home/runner/rg350m-build/output/images/SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-log
+          path: build.log
