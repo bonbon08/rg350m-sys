@@ -9,6 +9,14 @@ OpenDingux-Buildroot (Linux 6.8, Mesa/etnaviv), mit:
 - **HDMI-Ausgang** mit automatischem Umschalten beim Einstecken
 - GMenu2X bleibt für OPK-Apps erreichbar (ES → Tools)
 
+## Klonen
+
+Buildroot ist als Submodul eingebunden (OpenDingux, festgepinnt):
+
+```sh
+git clone --recurse-submodules https://github.com/bonbon08/rg350m-sys.git
+```
+
 ## Bauen
 
 ```sh
@@ -30,7 +38,9 @@ des Quellbaums in `~/rg350m-build` (änderbar mit `RG350M_BUILD_DIR`). `output/`
 ```
 
 Das Gerät ist dann per USB-Kabel unter `192.168.7.2` erreichbar (Host: `192.168.7.1/24`),
-Login `od`. `./build.sh testrig` baut die eigenen SSH-Schlüssel (`~/.ssh/id_*.pub`) ins Image ein, SSH geht also ohne Passwort (nicht im Git). `rg350m-selftest` prüft System, Cores, EmulationStation und GMenu2X und
+Login `od`. `./build.sh testrig` baut die eigenen SSH-Schlüssel (`~/.ssh/id_*.pub`) ins Image
+ein (sie landen nicht im Git), SSH geht also ohne Passwort. Für ein Image ohne deinen Schlüssel
+trägt `./sshkey.sh` ihn nachträglich ein. `rg350m-selftest` prüft System, Cores, EmulationStation und GMenu2X und
 schreibt ein Log nach `/media/data/local/home/selftest/`.
 
 Stürzt EmulationStation ab, steht die Ausgabe in `~/.emulationstation/es_crash.log`
@@ -41,6 +51,7 @@ Flashen auf die **interne Karte (TF1)**: Karte in den Kartenleser stecken, dann
 ```sh
 ./flash.sh            # normales Image
 ./flash.sh testrig    # Testimage
+./flash.sh /dev/sdX   # Karte selbst angeben statt suchen lassen
 ```
 
 Das Skript findet die Karte selbst, zeigt sie an, fragt einmal nach (`ja`) und
@@ -113,20 +124,18 @@ Devicetree nicht verdrahtet und auf echter Hardware noch nicht getestet.
 buildroot/                 OpenDingux-Buildroot (unverändert)
 external/                  BR2_EXTERNAL "RG350M_SYS"
   configs/rg350m_sys.fragment   Ergänzungen zu od_gcw0_defconfig
-  package/emulationstation/     + Patch: libVLC optional
+  configs/rg350m_sys_testrig.fragment   Zusätze für das Testimage
+  package/emulationstation/     + Patches: libVLC optional, Absturz bei Umlauten, Beenden ohne sudo
   package/retroarch/
   package/es-theme-carbon/
   package/libretro-*/           ein Paket pro Core (gemeinsames Makro in external.mk)
   board/rg350m/
     overlay/                    Frontend-Skripte, HDMI-Hotplug, Configs
+    testrig/                    USB-Netz, SSH und Selbsttest für das Testimage
     post-build.sh, post-image.sh   SD-Karten-Image (genimage)
-build.sh
-```
-
-## Klonen
-
-Buildroot ist als Submodul eingebunden (OpenDingux, festgepinnt):
-
-```sh
-git clone --recurse-submodules https://github.com/bonbon08/rg350m-sys.git
+  patches/                      Fixes für gcc und Mesa (etnaviv)
+  host-wrappers/                gcc/g++ mit älterem Sprachstandard für neue Host-Compiler
+build.sh                        Bauen
+flash.sh                        Image auf die SD-Karte schreiben
+sshkey.sh                       SSH-Schlüssel auf das Testimage kopieren
 ```
