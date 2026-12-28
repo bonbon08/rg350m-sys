@@ -37,10 +37,19 @@ jobs:
             /home/runner/rg350m-build/ccache
           key: rg350m-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: rg350m-
+      - name: Quellen laden
+        # GitHub weist viele Downloads hintereinander zeitweise ab (429), daher Wiederholungen.
+        run: |
+          for i in 1 2 3 4 5 6 7 8; do
+            if ./build.sh source -k > download.log 2>&1; then echo "Alle Quellen da (Versuch $i)"; exit 0; fi
+            echo "Versuch $i unvollständig:"; grep -aE 'ERROR [0-9]+|\*\*\* \[' download.log | sort | uniq -c | tail -n 8
+            sleep $((i * 60))
+          done
+          tail -n 60 download.log; exit 1
       - name: Bauen
         run: |
           set -o pipefail
-          timeout 320m ./build.sh 2>&1 | tee build.log | grep --line-buffered -a '>>> ' || { tail -n 150 build.log; exit 1; }
+          timeout 310m ./build.sh 2>&1 | tee build.log | grep --line-buffered -a '>>> ' || { tail -n 150 build.log; exit 1; }
           df -h /
       - uses: actions/cache/save@v4
         if: always()
