@@ -28,7 +28,7 @@ jobs:
       - name: Abhängigkeiten
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential bc cpio unzip rsync wget file patch flex bison mercurial git subversion \
+          sudo apt-get install -y build-essential gcc-multilib g++-multilib bc cpio unzip rsync wget file patch flex bison mercurial git subversion \
             python3 gettext texinfo libncurses-dev libssl-dev device-tree-compiler
       - uses: actions/cache/restore@v4
         with:
